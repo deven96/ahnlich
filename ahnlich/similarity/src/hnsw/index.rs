@@ -308,7 +308,7 @@ pub struct HNSW<D: DistanceFn, E: EdgeStorage = CompactEdges> {
     // Runtime-only allocation policy, not part of the persisted graph configuration.
     node_counter_shards: Option<NonZeroUsize>,
     #[cfg(feature = "bench-experiments")]
-    cache_int8_cosine: bool,
+    cache_int8: bool,
     /// Breadth of search during insertion (efConstruction)
     pub ef_construction: usize,
 
@@ -444,7 +444,7 @@ impl<D: DistanceFn, E: EdgeStorage> HNSW<D, E> {
             collector,
             node_counter_shards: shards,
             #[cfg(feature = "bench-experiments")]
-            cache_int8_cosine: int8_traversal::cache_requested(distance_algorithm),
+            cache_int8: int8_traversal::cache_requested(distance_algorithm),
             enter_point: ArcSwap::from_pointee(EntryPoint::default()),
             distance_algorithm,
             keep_pruned_connections: config.keep_pruned_connections,
@@ -689,8 +689,8 @@ impl<D: DistanceFn, E: EdgeStorage> HNSW<D, E> {
         #[cfg(feature = "bench-experiments")]
         let value = {
             let mut value = value;
-            if self.cache_int8_cosine {
-                value.cache_int8_cosine();
+            if self.cache_int8 {
+                value.cache_int8();
             }
             value
         };
@@ -1696,7 +1696,7 @@ fn node_from_temp_with_shared_collector<E: EdgeStorage>(
         id: temp.id,
         cosine_norm: crate::distance::cosine_norm(&temp.value),
         #[cfg(feature = "bench-experiments")]
-        int8_cosine: None,
+        int8: None,
         value: EmbeddingKey::new(temp.value),
         neighbours,
         back_links,
@@ -1724,7 +1724,7 @@ fn node_from_temp_with_counter_shards<E: EdgeStorage>(
         id: temp.id,
         cosine_norm: crate::distance::cosine_norm(&temp.value),
         #[cfg(feature = "bench-experiments")]
-        int8_cosine: None,
+        int8: None,
         value: EmbeddingKey::new(temp.value),
         neighbours,
         back_links: node_hashset_from_iter(temp.back_links, collector, shards),
@@ -1786,7 +1786,7 @@ impl<D: DistanceFn, E: EdgeStorage> From<&HNSW<D, E>> for TempHNSW<D> {
 impl<D: DistanceFn, E: EdgeStorage> From<TempHNSW<D>> for HNSW<D, E> {
     fn from(temp: TempHNSW<D>) -> Self {
         #[cfg(feature = "bench-experiments")]
-        let cache_int8_cosine = int8_traversal::cache_requested(temp.distance_algorithm);
+        let cache_int8 = int8_traversal::cache_requested(temp.distance_algorithm);
         let collector = Some(Arc::new(Collector::new()));
         let node_counter_shards = Some(default_node_counter_shards());
         let graph = new_hashmap_with_shared_collector(collector.as_ref());
@@ -1810,19 +1810,16 @@ impl<D: DistanceFn, E: EdgeStorage> From<TempHNSW<D>> for HNSW<D, E> {
                 #[cfg(feature = "bench-experiments")]
                 let node = {
                     let mut node = node;
-                    if cache_int8_cosine {
-                        node.cache_int8_cosine();
+                    if cache_int8 {
+                        node.cache_int8();
                     }
                     node
                 };
                 guard.insert(id, node);
             }
             #[cfg(feature = "bench-experiments")]
-            if cache_int8_cosine {
-                let encoded = guard
-                    .iter()
-                    .filter(|(_, node)| node.int8_cosine.is_some())
-                    .count();
+            if cache_int8 {
+                let encoded = guard.iter().filter(|(_, node)| node.int8.is_some()).count();
                 eprintln!("HNSW INT8 cache on restore: {encoded}/{}", guard.len());
             }
         }
@@ -1836,7 +1833,7 @@ impl<D: DistanceFn, E: EdgeStorage> From<TempHNSW<D>> for HNSW<D, E> {
             collector,
             node_counter_shards,
             #[cfg(feature = "bench-experiments")]
-            cache_int8_cosine,
+            cache_int8,
             ef_construction: temp.ef_construction,
             maximum_connections: temp.maximum_connections,
             maximum_connections_zero: temp.maximum_connections_zero,
@@ -1924,7 +1921,7 @@ mod tests {
             let node = Node {
                 cosine_norm: f32::NAN,
                 #[cfg(feature = "bench-experiments")]
-                int8_cosine: None,
+                int8: None,
                 id: NodeId(id),
                 value: EmbeddingKey::new(vec![value]),
                 neighbours: HashMap::new(),
@@ -2039,7 +2036,7 @@ mod tests {
             hnsw.insert_node(Node {
                 cosine_norm: f32::NAN,
                 #[cfg(feature = "bench-experiments")]
-                int8_cosine: None,
+                int8: None,
                 id: *id,
                 value: EmbeddingKey::new(vec![0.0]),
                 neighbours: HashMap::new(),
@@ -2091,7 +2088,7 @@ mod tests {
         hnsw.insert_node(Node {
             cosine_norm: f32::NAN,
             #[cfg(feature = "bench-experiments")]
-            int8_cosine: None,
+            int8: None,
             id: a,
             value: EmbeddingKey::new(vec![0.0]),
             neighbours: HashMap::new(),
@@ -2104,7 +2101,7 @@ mod tests {
         hnsw.insert_node(Node {
             cosine_norm: f32::NAN,
             #[cfg(feature = "bench-experiments")]
-            int8_cosine: None,
+            int8: None,
             id: b,
             value: EmbeddingKey::new(vec![10.0]),
             neighbours: HashMap::new(),
@@ -2118,7 +2115,7 @@ mod tests {
         let query_node = Node {
             cosine_norm: f32::NAN,
             #[cfg(feature = "bench-experiments")]
-            int8_cosine: None,
+            int8: None,
             id: node_id,
             value: EmbeddingKey::new(vec![1.0]),
             neighbours: HashMap::new(),
@@ -2141,7 +2138,7 @@ mod tests {
         hnsw.insert_node(Node {
             cosine_norm: f32::NAN,
             #[cfg(feature = "bench-experiments")]
-            int8_cosine: None,
+            int8: None,
             id: a,
             value: EmbeddingKey::new(vec![0.0]),
             neighbours: HashMap::new(),
@@ -2154,7 +2151,7 @@ mod tests {
         hnsw.insert_node(Node {
             cosine_norm: f32::NAN,
             #[cfg(feature = "bench-experiments")]
-            int8_cosine: None,
+            int8: None,
             id: b,
             value: EmbeddingKey::new(vec![1.0]),
             neighbours: HashMap::new(),
@@ -2189,7 +2186,7 @@ mod tests {
             hnsw.insert_node(Node {
                 cosine_norm: f32::NAN,
                 #[cfg(feature = "bench-experiments")]
-                int8_cosine: None,
+                int8: None,
                 id: *id,
                 value: EmbeddingKey::new(vec![0.0]),
                 neighbours: HashMap::new(),

@@ -146,7 +146,7 @@ impl NonLinearAlgorithmWithIndex {
             }),
             Self::Hnsw(hnsw) => {
                 #[cfg(feature = "bench-experiments")]
-                let search = HNSW::n_nearest_ids_with_int8_cosine;
+                let search = HNSW::n_nearest_ids_with_int8;
                 #[cfg(not(feature = "bench-experiments"))]
                 let search = HNSW::n_nearest_ids_with_ef;
                 search(hnsw, search_vector.as_slice(), n, accept_list, ef_search).map(|results| {

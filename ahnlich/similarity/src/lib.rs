@@ -47,7 +47,7 @@ pub trait NonLinearAlgorithmWithIndexImpl: DeserializeOwned {
 pub trait DistanceFn: Send + Sync + Copy {
     #[cfg(feature = "bench-experiments")]
     #[doc(hidden)]
-    fn supports_int8_cosine(&self) -> bool {
+    fn supports_int8_traversal(&self) -> bool {
         false
     }
 
