@@ -171,6 +171,7 @@ pub(crate) fn has_avx2_kernel() -> bool {
     }
 }
 
+#[cfg(feature = "bench-experiments")]
 pub(crate) fn has_int8_benchmark_kernel() -> bool {
     #[cfg(target_arch = "aarch64")]
     {

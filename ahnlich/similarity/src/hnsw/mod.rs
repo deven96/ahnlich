@@ -97,8 +97,7 @@ pub struct Node<E: EdgeStorage = CompactEdges> {
     value: EmbeddingKey,
     // Derived from the immutable embedding. Recomputed on snapshot restore.
     cosine_norm: f32,
-    // Derived from the immutable embedding for the INT8 search experiment.
-    #[cfg(feature = "bench-experiments")]
+    // Optional traversal cache derived from the embedding. Rebuilt on snapshot restore.
     int8: Option<crate::distance::int8::Int8Vector>,
     neighbours: HashMap<LayerIndex, E>,
     back_links: HashSet<NodeId>,
@@ -132,7 +131,6 @@ impl<E: EdgeStorage> Clone for Node<E> {
             id: self.id,
             value: self.value.clone(),
             cosine_norm: self.cosine_norm,
-            #[cfg(feature = "bench-experiments")]
             int8: None,
             neighbours,
             back_links,
@@ -184,7 +182,6 @@ impl<E: EdgeStorage> Node<E> {
         Self {
             id,
             cosine_norm: crate::distance::cosine_norm(value.as_slice()),
-            #[cfg(feature = "bench-experiments")]
             int8: None,
             value,
             neighbours: HashMap::new(),
@@ -201,7 +198,6 @@ impl<E: EdgeStorage> Node<E> {
         Self {
             id: get_node_id(&value.0),
             cosine_norm: crate::distance::cosine_norm(value.as_slice()),
-            #[cfg(feature = "bench-experiments")]
             int8: None,
             value,
             neighbours: HashMap::builder()
@@ -225,7 +221,6 @@ impl<E: EdgeStorage> Node<E> {
         Self {
             id: get_node_id(&value.0),
             cosine_norm: crate::distance::cosine_norm(value.as_slice()),
-            #[cfg(feature = "bench-experiments")]
             int8: None,
             value,
             neighbours: HashMap::builder()

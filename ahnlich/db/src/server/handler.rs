@@ -1096,6 +1096,12 @@ impl Server {
             config.hnsw_counter_shard_level,
             shards
         );
+        let int8_enabled =
+            ahnlich_similarity::hnsw::index::configure_int8_traversal(!config.disable_hnsw_int8);
+        log::info!(
+            "HNSW traversal scoring: {}",
+            if int8_enabled { "INT8" } else { "float32" }
+        );
         let runtime = if config.is_clustered() {
             let cluster_client_handler = Arc::new(ClientHandler::new(1024));
             let cluster_addr = config

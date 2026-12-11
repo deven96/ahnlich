@@ -1,17 +1,30 @@
 //! INT8 HNSW traversal with float32 reranking.
 use super::{BRUTE_FORCE_ACCEPT_LIST_THRESHOLD, BatchedCosineScorer, HNSW, SearchScorer};
-use crate::distance::int8::{Int8Vector, has_avx2_kernel, has_int8_benchmark_kernel, score_int8};
-use crate::hnsw::{EdgeStorage, HNSWConfig, Node, NodeId, OrderedNode};
+#[cfg(feature = "bench-experiments")]
+use crate::distance::int8::has_int8_benchmark_kernel;
+use crate::distance::int8::{Int8Vector, has_avx2_kernel, score_int8};
+#[cfg(any(test, feature = "bench-experiments"))]
+use crate::hnsw::HNSWConfig;
+use crate::hnsw::{EdgeStorage, Node, NodeId, OrderedNode};
 use crate::{Closeness, DistanceFn, EmbeddingKey, LinearAlgorithm, Score, error::Error};
-use std::{collections::HashSet, num::NonZeroUsize, sync::OnceLock};
+use std::collections::HashSet;
+use std::num::NonZeroUsize;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// The DB resolves this once at startup. Each index captures the policy when built or restored.
+static STARTUP_INT8_TRAVERSAL: AtomicBool = AtomicBool::new(false);
+
+/// Set the process-wide policy before creating or restoring DB indexes.
+/// Returns whether the host will use INT8 for eligible HNSW searches.
+pub fn configure_int8_traversal(enabled: bool) -> bool {
+    // Keep NEON on the Criterion path until we have end-to-end ARM Linux results.
+    let enabled = enabled && has_avx2_kernel();
+    STARTUP_INT8_TRAVERSAL.store(enabled, Ordering::Relaxed);
+    enabled
+}
 
 pub(super) fn cache_requested(algorithm: impl DistanceFn) -> bool {
-    // Keep NEON on the Criterion path until we have end-to-end ARM Linux results.
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    algorithm.supports_int8_traversal()
-        && *ENABLED.get_or_init(|| {
-            std::env::var("AHNLICH_BENCH_INT8_TRAVERSAL").as_deref() == Ok("1") && has_avx2_kernel()
-        })
+    algorithm.supports_int8_traversal() && STARTUP_INT8_TRAVERSAL.load(Ordering::Relaxed)
 }
 
 impl<E: EdgeStorage> Node<E> {
@@ -54,6 +67,7 @@ impl<E: EdgeStorage> SearchScorer<E, 4> for Int8Scorer<'_> {
     }
 }
 
+#[cfg(feature = "bench-experiments")]
 impl HNSW<LinearAlgorithm> {
     /// Construct an index with the INT8 cache for the Criterion comparison.
     pub fn new_with_int8_traversal(
@@ -164,7 +178,7 @@ fn exact_score<E: EdgeStorage>(
 mod tests {
     use super::*;
 
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", feature = "bench-experiments"))]
     #[test]
     fn int8_neon_is_enabled_only_by_the_benchmark_constructor() {
         let algorithm = LinearAlgorithm::CosineSimilarity;
@@ -188,6 +202,13 @@ mod tests {
         index.insert(std::slice::from_ref(&key)).unwrap();
         let id = *query.id();
         assert!(index.nodes.pin().get(&id).unwrap().int8.is_some());
+        assert_eq!(
+            index.size(),
+            std::mem::size_of_val(&index)
+                + std::mem::size_of::<Node>()
+                + std::mem::size_of_val(key.as_slice())
+                + key.as_slice().len(),
+        );
         let k = NonZeroUsize::MIN;
         let filter = Some(HashSet::from([id.0]));
         assert_eq!(
