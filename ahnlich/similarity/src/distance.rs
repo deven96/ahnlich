@@ -3,6 +3,8 @@ use std::sync::OnceLock;
 
 use crate::{DistanceFn, LinearAlgorithm};
 
+pub(crate) mod int8;
+
 static SIMD_ARCH: OnceLock<Arch> = OnceLock::new();
 
 #[inline]
@@ -120,6 +122,10 @@ impl From<Similarity> for Score {
 }
 
 impl DistanceFn for LinearAlgorithm {
+    fn supports_int8_traversal(&self) -> bool {
+        true
+    }
+
     #[inline]
     fn score(&self, a: &[f32], b: &[f32]) -> Score {
         match self {
