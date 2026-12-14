@@ -145,7 +145,7 @@ impl NonLinearAlgorithmWithIndex {
                     .collect()
             }),
             Self::Hnsw(hnsw) => hnsw
-                .n_nearest_ids_with_ef(search_vector.as_slice(), n, accept_list, ef_search)
+                .n_nearest_ids_with_int8(search_vector.as_slice(), n, accept_list, ef_search)
                 .map(|results| {
                     results
                         .into_iter()

@@ -44,6 +44,9 @@ pub struct ServerConfig {
         default_value = "minimal"
     )]
     pub hnsw_counter_shard_level: HnswCounterShardLevel,
+    /// Use float32 for HNSW traversal and skip building INT8 caches.
+    #[arg(long)]
+    pub disable_hnsw_int8: bool,
     #[clap(flatten)]
     pub common: CommandLineConfig,
 }
@@ -60,6 +63,7 @@ impl Default for ServerConfig {
             cluster_snapshot_logs: 1000,
             cluster_snapshot_interval: 300_000,
             hnsw_counter_shard_level: HnswCounterShardLevel::default(),
+            disable_hnsw_int8: false,
             common: CommandLineConfig::default(),
         }
     }
